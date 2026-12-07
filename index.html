@@ -1379,31 +1379,11 @@ input[type="checkbox"] { accent-color: var(--pine); width: 16px; height: 16px; m
   wheel.addEventListener('click', startSpin);
 
   /* ---------------- presentation mode ---------------- */
-  // Hides the settings and fills the screen with the wheel. The page address gets
+  // Hides the settings and fills the window with the wheel. The page address gets
   // #present, so a link (or a streaming browser source) can open straight into it.
   let presenting = false;
-  let wentFull = false;
-  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
 
-  function requestFs() {
-    const el = document.documentElement;
-    const req = el.requestFullscreen || el.webkitRequestFullscreen;
-    if (!req || fsEl()) return;
-    try {
-      const p = req.call(el);
-      if (p && p.catch) p.catch(() => { /* refused: carry on in the window */ });
-    } catch (e) { /* not allowed here: carry on in the window */ }
-  }
-  function exitFs() {
-    const ex = document.exitFullscreen || document.webkitExitFullscreen;
-    if (!ex) return;
-    try {
-      const p = ex.call(document);
-      if (p && p.catch) p.catch(() => {});
-    } catch (e) { /* ignore */ }
-  }
-
-  function setPresenting(on, fullscreen) {
+  function setPresenting(on) {
     on = !!on;
     if (on === presenting) return;
     presenting = on;
@@ -1412,28 +1392,11 @@ input[type="checkbox"] { accent-color: var(--pine); width: 16px; height: 16px; m
     presentBtn.title = on ? 'Exit presentation (Esc)' : 'Presentation mode (P)';
     presentBtn.setAttribute('aria-pressed', String(on));
     try { history.replaceState(null, '', on ? '#present' : location.pathname + location.search); } catch (e) { /* ignore */ }
-    if (on) {
-      if (fullscreen) requestFs();
-      window.scrollTo(0, 0);
-    } else if (fsEl()) {
-      wentFull = false;
-      exitFs();
-    }
+    if (on) window.scrollTo(0, 0);
   }
 
-  function onFsChange() {
-    if (fsEl()) { if (presenting) wentFull = true; return; }
-    if (!wentFull) return;
-    wentFull = false;
-    // Esc leaves fullscreen before the page sees it. Treat that as "exit presentation",
-    // unless a spin or a winner card is on screen: then stay put, windowed.
-    if (presenting && !spinning && overlay.hidden) setPresenting(false);
-  }
-  document.addEventListener('fullscreenchange', onFsChange);
-  document.addEventListener('webkitfullscreenchange', onFsChange);
   window.addEventListener('hashchange', () => setPresenting(location.hash === '#present'));
-
-  presentBtn.addEventListener('click', () => setPresenting(!presenting, true));
+  presentBtn.addEventListener('click', () => setPresenting(!presenting));
 
   const isField = (el) => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
   document.addEventListener('keydown', (ev) => {
@@ -1442,7 +1405,7 @@ input[type="checkbox"] { accent-color: var(--pine); width: 16px; height: 16px; m
     if (ev.key === 'p' || ev.key === 'P') {
       if (ev.repeat) return;
       ev.preventDefault();
-      setPresenting(!presenting, true);
+      setPresenting(!presenting);
     } else if (presenting && ev.key === ' ' && ev.target.tagName !== 'BUTTON') {
       // a focused button already turns Space into its own click
       ev.preventDefault();
