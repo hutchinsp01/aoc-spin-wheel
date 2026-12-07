@@ -228,6 +228,102 @@ input[type="checkbox"] { accent-color: var(--pine); width: 16px; height: 16px; m
 .btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
 .btn.ghost:hover { border-color: var(--pine); color: var(--pine); }
 
+/* ---- presentation mode: the wheel alone, as big as the screen allows ---- */
+.present-toggle { position: absolute; top: 14px; right: max(16px, env(safe-area-inset-right, 0px)); z-index: 2; }
+.present-keys, .present-winners { display: none; }
+
+.presenting .page {
+  max-width: none;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding-block: 18px 22px;
+  gap: 12px;
+  align-content: start;
+}
+.presenting .lede, .presenting .console { display: none; }
+.presenting h1 { font-size: clamp(2rem, 5vh, 3.4rem); }
+.presenting .layout { grid-template-columns: minmax(0, 1fr); }
+.presenting .stage { position: static; gap: 14px; }
+.presenting .wheel-wrap {
+  max-width: none;
+  width: min(94vw, calc(100vh - 250px));
+  width: min(94vw, calc(100dvh - 250px));
+  min-width: 260px;
+}
+.presenting .spin { font-size: 1.25rem; padding: 18px 46px; }
+.presenting .status { font-size: 1.1rem; }
+
+.presenting .present-toggle {
+  position: fixed;
+  top: 12px;
+  opacity: 0.45;
+  transition: opacity 0.2s;
+}
+.presenting .present-toggle:hover, .presenting .present-toggle:focus-visible { opacity: 1; }
+.presenting .present-keys {
+  display: block;
+  position: fixed;
+  left: max(16px, env(safe-area-inset-left, 0px));
+  top: 14px;
+  margin: 0;
+  color: var(--dim);
+  font-size: 0.85rem;
+  opacity: 0.6;
+}
+@media (max-width: 640px) {
+  .presenting .present-keys { display: none; }
+  .page, .presenting .page { padding-top: 46px; } /* room for the toggle above the masthead */
+}
+.present-keys kbd { font: inherit; color: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
+
+/* Winners so far: a column beside the wheel on a wide screen, a strip under it otherwise. */
+.presenting .present-winners { display: block; }
+.present-winners ol {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: min(94vw, 900px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.present-winners h2 { display: none; }
+@media (max-aspect-ratio: 4/3) {
+  .presenting .wheel-wrap { width: min(94vw, calc(100vh - 300px)); width: min(94vw, calc(100dvh - 300px)); }
+}
+@media (min-aspect-ratio: 4/3) {
+  .presenting .present-winners {
+    position: fixed;
+    top: 50%;
+    right: max(28px, env(safe-area-inset-right, 0px));
+    transform: translateY(-50%);
+    width: min(300px, calc((100vw - min(94vw, 100vh - 250px)) / 2 - 56px));
+    max-height: 80vh;
+    overflow: hidden;
+    display: grid;
+    gap: 12px;
+    font-size: clamp(0.9rem, 1.7vh, 1.3rem);
+  }
+  .present-winners h2 { display: block; text-align: center; font-size: 1em; }
+  .present-winners ol { flex-direction: column-reverse; flex-wrap: nowrap; align-items: stretch; } /* newest on top */
+  .present-winners li { border-radius: 8px; padding: 6px 12px; }
+}
+.present-winners li {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px 12px;
+  background: color-mix(in srgb, var(--panel) 85%, transparent);
+  color: var(--star);
+  overflow-wrap: anywhere;
+}
+.present-winners li .n { color: var(--dim); margin-right: 6px; }
+.present-winners li.out { color: var(--dim); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--berry) 70%, transparent); }
+
+.presenting .card { width: min(100%, 680px); padding: 40px 34px 32px; }
+.presenting .winner-name { font-size: clamp(3.2rem, 10vw, 6.5rem); }
+.presenting .card-eyebrow, .presenting .winner-odds { font-size: 1.1rem; }
+
 @media (prefers-reduced-motion: reduce) {
   .card { animation: none; }
 }
@@ -237,6 +333,7 @@ input[type="checkbox"] { accent-color: var(--pine); width: 16px; height: 16px; m
 <canvas id="sky" aria-hidden="true"></canvas>
 
 <main class="page" id="page">
+  <button type="button" class="link-btn present-toggle" id="presentBtn" aria-pressed="false" aria-keyshortcuts="P" title="Presentation mode (P)">Presentation mode</button>
   <header class="masthead">
     <p class="eyebrow" id="dayLine" hidden></p>
     <h1>Advent Spin Wheel</h1>
@@ -250,6 +347,10 @@ input[type="checkbox"] { accent-color: var(--pine); width: 16px; height: 16px; m
       </div>
       <button type="button" class="spin" id="spinBtn">Spin the wheel</button>
       <p class="status" id="status" aria-live="polite"></p>
+      <div class="present-winners" id="presentWinnersBox" hidden>
+        <h2>Winners</h2>
+        <ol id="presentWinners"></ol>
+      </div>
     </section>
 
     <section class="console" aria-label="Wheel settings">
@@ -308,6 +409,7 @@ input[type="checkbox"] { accent-color: var(--pine); width: 16px; height: 16px; m
       </div>
     </section>
   </div>
+  <p class="present-keys" aria-hidden="true"><kbd>Space</kbd> spin &nbsp; <kbd>Esc</kbd> exit</p>
 </main>
 
 <div class="overlay" id="overlay" hidden>
@@ -408,6 +510,9 @@ input[type="checkbox"] { accent-color: var(--pine); width: 16px; height: 16px; m
   const winnerOddsEl = $('winnerOdds');
   const removeBtn = $('removeBtn');
   const keepBtn = $('keepBtn');
+  const presentBtn = $('presentBtn');
+  const presentWinnersBox = $('presentWinnersBox');
+  const presentWinnersEl = $('presentWinners');
 
   /* ---------------- reading the list ---------------- */
   const fmtNum = (n) => String(Math.round(n * 1000) / 1000);
@@ -551,6 +656,18 @@ input[type="checkbox"] { accent-color: var(--pine); width: 16px; height: 16px; m
         li.append(' ', b);
       }
       winnersEl.append(li);
+    });
+
+    // In presentation mode the audience sees the latest winners beside or under the wheel.
+    const SHOW = 12;
+    presentWinnersEl.textContent = '';
+    presentWinnersBox.hidden = !state.winners.length;
+    state.winners.forEach((w, i) => {
+      if (i < state.winners.length - SHOW) return;
+      const li = document.createElement('li');
+      if (w.removed && state.removed.includes(w.name)) li.className = 'out';
+      li.append(span('n', String(i + 1)), w.name);
+      presentWinnersEl.append(li);
     });
   }
 
@@ -1260,6 +1377,82 @@ input[type="checkbox"] { accent-color: var(--pine); width: 16px; height: 16px; m
 
   spinBtn.addEventListener('click', startSpin);
   wheel.addEventListener('click', startSpin);
+
+  /* ---------------- presentation mode ---------------- */
+  // Hides the settings and fills the screen with the wheel. The page address gets
+  // #present, so a link (or a streaming browser source) can open straight into it.
+  let presenting = false;
+  let wentFull = false;
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+
+  function requestFs() {
+    const el = document.documentElement;
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!req || fsEl()) return;
+    try {
+      const p = req.call(el);
+      if (p && p.catch) p.catch(() => { /* refused: carry on in the window */ });
+    } catch (e) { /* not allowed here: carry on in the window */ }
+  }
+  function exitFs() {
+    const ex = document.exitFullscreen || document.webkitExitFullscreen;
+    if (!ex) return;
+    try {
+      const p = ex.call(document);
+      if (p && p.catch) p.catch(() => {});
+    } catch (e) { /* ignore */ }
+  }
+
+  function setPresenting(on, fullscreen) {
+    on = !!on;
+    if (on === presenting) return;
+    presenting = on;
+    document.documentElement.classList.toggle('presenting', on);
+    presentBtn.textContent = on ? 'Exit presentation' : 'Presentation mode';
+    presentBtn.title = on ? 'Exit presentation (Esc)' : 'Presentation mode (P)';
+    presentBtn.setAttribute('aria-pressed', String(on));
+    try { history.replaceState(null, '', on ? '#present' : location.pathname + location.search); } catch (e) { /* ignore */ }
+    if (on) {
+      if (fullscreen) requestFs();
+      window.scrollTo(0, 0);
+    } else if (fsEl()) {
+      wentFull = false;
+      exitFs();
+    }
+  }
+
+  function onFsChange() {
+    if (fsEl()) { if (presenting) wentFull = true; return; }
+    if (!wentFull) return;
+    wentFull = false;
+    // Esc leaves fullscreen before the page sees it. Treat that as "exit presentation",
+    // unless a spin or a winner card is on screen: then stay put, windowed.
+    if (presenting && !spinning && overlay.hidden) setPresenting(false);
+  }
+  document.addEventListener('fullscreenchange', onFsChange);
+  document.addEventListener('webkitfullscreenchange', onFsChange);
+  window.addEventListener('hashchange', () => setPresenting(location.hash === '#present'));
+
+  presentBtn.addEventListener('click', () => setPresenting(!presenting, true));
+
+  const isField = (el) => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+  document.addEventListener('keydown', (ev) => {
+    if (ev.defaultPrevented || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+    if (!overlay.hidden || isField(ev.target)) return;
+    if (ev.key === 'p' || ev.key === 'P') {
+      if (ev.repeat) return;
+      ev.preventDefault();
+      setPresenting(!presenting, true);
+    } else if (presenting && ev.key === ' ' && ev.target.tagName !== 'BUTTON') {
+      // a focused button already turns Space into its own click
+      ev.preventDefault();
+      if (!ev.repeat) startSpin();
+    } else if (presenting && ev.key === 'Escape') {
+      ev.preventDefault();
+      setPresenting(false);
+    }
+  });
+  if (location.hash === '#present') setPresenting(true);
 
   /* ---------------- start ---------------- */
   if ('ResizeObserver' in window) new ResizeObserver(resizeWheel).observe(wheelWrap);
